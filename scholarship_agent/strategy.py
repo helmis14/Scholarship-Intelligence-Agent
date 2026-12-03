@@ -65,6 +65,9 @@ OFFICIAL_DOMAINS = {
     "BR": ("edu.br", "gov.br"), "MX": ("edu.mx", "gob.mx"), "AR": ("edu.ar", "gob.ar"), "CO": ("edu.co", "gov.co"),
     "PE": ("edu.pe", "gob.pe"), "CA": ("ca", "gc.ca"), "BN": ("edu.bn", "gov.bn"), "KZ": ("edu.kz", "gov.kz"),
     "MA": ("ac.ma", "gov.ma"), "JO": ("edu.jo", "gov.jo"), "OM": ("edu.om", "gov.om"), "KW": ("edu.kw", "gov.kw"),
+    # no reserved academic domain: the country TLD, and the national agency that runs the government scholarships
+    "NO": ("no", "hkdir.no"), "FI": ("fi", "oph.fi"), "SE": ("se", "si.se"), "DK": ("dk", "ufm.dk"),
+    "IS": ("is", "rannis.is"), "EE": ("ee", "harno.ee"), "PL": ("edu.pl", "gov.pl"),
 }
 LEVEL_WORD = {"bachelor": "undergraduate", "master": "master's", "phd": "PhD", "postdoc": "postdoctoral"}
 
