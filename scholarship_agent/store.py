@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,12 @@ from .models import Opportunity, Profile
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
+
+def progress(done: int, total: int, what: str = "") -> None:
+    """Round 53: with SCHOLAR_PROGRESS=1 long jobs print "progress <done>/<total> <what>" lines on stderr, for a live bar."""
+    if os.environ.get("SCHOLAR_PROGRESS") == "1":
+        print(f"progress {done}/{total} {what}".rstrip(), file=sys.stderr, flush=True)
 
 def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()

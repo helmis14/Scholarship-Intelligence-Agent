@@ -31,7 +31,7 @@ from .net import FetchError
 from .normalize import normalize_url
 from .search import COUNTRY_LANGS, TERMS, SearchError, SearchProvider, filter_reason
 from .search_health import EnginesUnavailable
-from .store import Store, data_dir, now
+from .store import Store, data_dir, now, progress
 
 # category -> (template, ...). {term} = local word for scholarship, {country} = English country name,
 # {cc} = country-code TLD, {level} = study level word.
@@ -349,6 +349,7 @@ class StrategyRunner:
         for pos, q in enumerate(queries):
             if pos < start:
                 continue
+            progress(pos, len(queries), f"{q['country']} {q['query']}")
             rep.categories_attempted[q["category"]] = rep.categories_attempted.get(q["category"], 0) + 1
             rep.languages_attempted[q["language"]] = rep.languages_attempted.get(q["language"], 0) + 1
             any_ok = False

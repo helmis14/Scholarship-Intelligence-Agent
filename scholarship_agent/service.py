@@ -22,7 +22,7 @@ from .discovery import Discovery
 from .models import SCHEMA_VERSION, AppStatus, Opportunity, Profile, VerificationStatus
 from .net import Fetcher
 from .search import SearchProvider, default_provider
-from .store import Store
+from .store import Store, progress
 from .verify import verify as verify_opp
 
 
@@ -221,8 +221,9 @@ class ScholarshipService:
         if plan_only:
             return _out(schedule=cfg, due=len(due), plan=order[:max(limit, 50)])
         done = []
-        for r in due[:limit]:
+        for i, r in enumerate(due[:limit]):
             o = self.store.get_opportunity(r["opportunity_id"])
+            progress(i, min(limit, len(due)), o.title if o else "")
             if o:
                 res = verify_opp(self.store, o, self.fetcher, self.sources, today=self.today)
                 done.append(res | {"priority": r["priority"], "reasons": r["reasons"]})

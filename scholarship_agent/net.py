@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -220,6 +221,8 @@ class Fetcher:
             return self._get(url, parts, body, content_type)
 
     def _get(self, url: str, parts, body: Optional[bytes] = None, content_type: str = "") -> Response:
+        if os.environ.get("SCHOLAR_PROGRESS") == "1":   # round 53: the page being opened, for the live progress panel
+            print(f"now {url}", file=sys.stderr, flush=True)
         if self.respect_robots:
             ok, why = self.robots_ok(url)
             if not ok:

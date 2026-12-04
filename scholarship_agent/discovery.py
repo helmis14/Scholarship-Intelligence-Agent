@@ -24,7 +24,7 @@ from .net import Fetcher, FetchError
 from .normalize import dedup_key, normalize_url, similar
 from .registry import Source, load_sources
 from .search import SearchProvider, generate_queries
-from .store import Store, now
+from .store import Store, now, progress
 
 OFFICIAL_TLD = re.compile(r"(\.gov|\.gov\.[a-z]{2}|\.govt\.[a-z]{2}|\.go\.[a-z]{2}|\.gob\.[a-z]{2}|\.gouv\.[a-z]{2}|"
                           r"\.edu|\.edu\.[a-z]{2}|\.ac\.[a-z]{2}|\.europa\.eu|\.int|\.admin\.ch)$")
@@ -526,6 +526,7 @@ class Discovery:
                 continue
             if pos:
                 self.store.checkpoint(job, pos, {"next_source": s.id})
+            progress(pos, len(chosen), s.name)
             res.sources_used.append(s.id)
             st = SourceType.AGGREGATOR if s.source_type == "aggregator" else SourceType.OFFICIAL
             hint = [] if s.is_global() or any(c.startswith("*") for c in s.countries) else list(s.countries)
