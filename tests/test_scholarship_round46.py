@@ -219,7 +219,7 @@ class TestApi(unittest.TestCase):
         from http.server import ThreadingHTTPServer
         cls.dir = Path(tempfile.mkdtemp())
         Store(cls.dir).close()
-        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(cls.dir, quiet=True))
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(cls.dir, quiet=True, supabase=None))
         cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}/api/v1"
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
 
@@ -306,7 +306,7 @@ class TestApi(unittest.TestCase):
         from scholarship_agent import web
         d = Path(tempfile.mkdtemp())
         Store(d).close()
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(d, quiet=True))
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(d, quiet=True, supabase=None))
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
             url = f"http://127.0.0.1:{httpd.server_address[1]}/api/v1/auth/login"
@@ -326,6 +326,80 @@ class TestApi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWebFrontEnd(unittest.TestCase):
+    """The pages at / and the card the pages read: strict CSP, codes for the page language, and a wrong confirmation
+    password that leaves the session alone."""
+    call, register = TestApi.call, TestApi.register
+
+    @classmethod
+    def setUpClass(cls):
+        from datetime import date
+        from http.server import ThreadingHTTPServer
+        from scholarship_agent import web
+        from scholarship_agent.extract import Page, extract_opportunity
+        from scholarship_agent.models import ProviderType, SourceType
+        cls.web, cls.dir = web, Path(tempfile.mkdtemp())
+        st = Store(cls.dir)
+        page = Page("https://example.org/s", "<html><body><h1>Example Fellowship 2027</h1><p>The fellowship is open to "
+                    "citizens of Indonesia and Malaysia. It covers full tuition fees and a monthly living allowance. "
+                    "Applications are open now. The application deadline is 1 December 2026.</p></body></html>")
+        o, _ = extract_opportunity(page, provider_name="Example", provider_type=ProviderType.OTHER, source_type=SourceType.OFFICIAL,
+                                   country_hint=[], retrieved_at="2026-10-20", today=date(2026, 10, 20))
+        o.id = "opp1"
+        st.save_opportunity(o, "k", "https://example.org/s")
+        st.close()
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(cls.dir, quiet=True, supabase=None))
+        cls.root = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+        cls.base = cls.root + "/api/v1"
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def raw(self, path):
+        try:
+            with urllib.request.urlopen(self.root + path, timeout=20) as r:
+                return r.status, r.read().decode(), dict(r.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, "", dict(e.headers)
+
+    def test_pages_are_served_with_a_strict_csp(self):
+        s, body, h = self.raw("/")
+        self.assertEqual(s, 200)
+        self.assertIn("text/html", h["Content-Type"])
+        self.assertEqual(h["Content-Security-Policy"], self.web.UI_CSP)
+        self.assertNotIn("unsafe-inline", self.web.UI_CSP)
+        self.assertIn('src="/static/app.js"', body)
+        for path, ctype in (("/static/app.js", "javascript"), ("/static/app.css", "text/css"), ("/legal/privacy", "text/html"),
+                            ("/robots.txt", "text/plain"), ("/sitemap.xml", "application/xml")):   # round 51: legal as pages
+            s, body, h = self.raw(path)
+            self.assertEqual(s, 200, path)
+            self.assertIn(ctype, h["Content-Type"], path)
+            self.assertTrue(body.strip(), path)
+        self.assertEqual(self.raw("/static/other.js")[0], 404)
+
+    def test_card_carries_codes_for_the_page_language(self):
+        s, c, _ = self.call("GET", "/opportunities/opp1/card")
+        self.assertEqual(s, 200, c)
+        d = c["decisions"]
+        self.assertEqual((d["eligibility"]["mode"], d["eligibility"]["countries"]), ("include", ["ID", "MY"]))
+        self.assertEqual(d["eligibility"]["value"], "Only citizens of: Indonesia, Malaysia")
+        self.assertEqual((d["funding"]["code"], d["funding"]["state"]), ("fully_funded", "answered"))
+        self.assertEqual(d["deadline"]["dates"], ["2026-12-01"])
+        self.assertIn(d["cycle"]["code"], ("open", "closed"))   # depends on the day the test runs
+        self.assertEqual(self.call("GET", "/opportunities/nothing/card")[0], 404)
+
+    def test_wrong_confirmation_password_keeps_the_session(self):
+        t = self.register("d-user@example.org")
+        s, b, _ = self.call("POST", "/auth/password", {"current_password": "not the password", "new_password": PW + "!"}, t)
+        self.assertEqual((s, b["error"]), (403, "wrong_password"))
+        s, b, _ = self.call("DELETE", "/account", {"password": "not the password"}, t)
+        self.assertEqual((s, b["error"]), (403, "wrong_password"))
+        self.assertEqual(self.call("GET", "/account", token=t)[0], 200)
 
 
 class TestCycleCheck(unittest.TestCase):
